@@ -8,7 +8,7 @@ import (
 
 	"encoding/binary"
 
-	"github.com/dsoprea/go-logging"
+	log "github.com/dsoprea/go-logging"
 )
 
 // Reserved inodes.
@@ -170,12 +170,13 @@ type InodeData struct {
 }
 
 type Inode struct {
+	id   uint64
 	data *InodeData
 	bgd  *BlockGroupDescriptor
 }
 
 func (inode *Inode) String() string {
-	return fmt.Sprintf("Inode<>")
+	return fmt.Sprintf("Inode<%d>", inode.id)
 }
 
 func (inode *Inode) BlockGroupDescriptor() (bgd *BlockGroupDescriptor) {
@@ -213,6 +214,7 @@ func NewInodeWithReadSeeker(bgd *BlockGroupDescriptor, rs io.ReadSeeker, absolut
 	log.PanicIf(err)
 
 	inode = &Inode{
+		id:   uint64(absoluteInodeNumber),
 		data: id,
 		bgd:  bgd,
 	}
@@ -220,10 +222,10 @@ func NewInodeWithReadSeeker(bgd *BlockGroupDescriptor, rs io.ReadSeeker, absolut
 	// Assert our present operating assumptions in order to stabilize
 	// development.
 
-	if inode.Flag(InodeFlagIndex) == true {
+	if inode.Flag(InodeFlagIndex) {
 		// TODO(dustin): Might be present in large directories. We might need to implement both mechanisms (this and "linear directories").
 		log.Panicf("hash-tree directories not currently supported")
-	} else if inode.Flag(InodeFlagExtents) == false {
+	} else if !inode.Flag(InodeFlagExtents) && inode.Size() > 0 {
 		log.Panicf("only inodes having extent trees are supported")
 	}
 
@@ -294,7 +296,7 @@ func (inode *Inode) DumpFlags(includeFalses bool) {
 
 	names := make([]string, len(InodeFlagLookup))
 	i := 0
-	for name, _ := range InodeFlagLookup {
+	for name := range InodeFlagLookup {
 		names[i] = name
 		i++
 	}
@@ -305,7 +307,7 @@ func (inode *Inode) DumpFlags(includeFalses bool) {
 		bit := InodeFlagLookup[name]
 		value := inode.Flag(bit)
 
-		if includeFalses == true || value == true {
+		if includeFalses || value {
 			fmt.Printf("%s: %v\n", name, value)
 		}
 	}
